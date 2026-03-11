@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Movie AI</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+
+/* THEME VARIABLES */
+
+:root{
+--bg:#f5f5f5;
+--sidebar:#ffffff;
+--text:#111;
+--border:#ddd;
+--bot:#ffffff;
+--user:#6366f1;
+}
+
+.dark{
+--bg:#1e1e1e;
+--sidebar:#2b2b2b;
+--text:#eee;
+--border:#444;
+--bot:#333;
+--user:#6366f1;
+}
+
+/* BODY */
+
+body{
+margin:0;
+font-family:Outfit;
+display:flex;
+height:100vh;
+background:var(--bg);
+color:var(--text);
+}
+
+/* SIDEBAR */
+
+.sidebar{
+width:260px;
+background:var(--sidebar);
+border-right:1px solid var(--border);
+display:flex;
+flex-direction:column;
+padding:15px;
+}
+
+.brand{
+font-size:20px;
+font-weight:600;
+margin-bottom:15px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+.theme-btn{
+cursor:pointer;
+border:none;
+background:none;
+font-size:18px;
+}
+
+.new-chat{
+background:#6366f1;
+color:white;
+padding:10px;
+border-radius:6px;
+text-align:center;
+cursor:pointer;
+margin-bottom:10px;
+}
+
+.chat-search{
+padding:8px;
+border-radius:6px;
+border:1px solid var(--border);
+margin-bottom:10px;
+}
+
+.chat-list{
+flex:1;
+overflow:auto;
+}
+
+.chat-item{
+padding:10px;
+border-radius:6px;
+display:flex;
+justify-content:space-between;
+cursor:pointer;
+margin-bottom:5px;
+position:relative;
+}
+
+.chat-item:hover{
+background:rgba(0,0,0,0.05);
+}
+
+.chat-item.active{
+background:#e0e7ff;
+}
+
+.dropdown{
+position:absolute;
+right:10px;
+top:30px;
+background:var(--sidebar);
+border:1px solid var(--border);
+border-radius:6px;
+display:none;
+flex-direction:column;
+}
+
+.dropdown div{
+padding:8px 10px;
+cursor:pointer;
+}
+
+.dropdown div:hover{
+background:rgba(0,0,0,0.05);
+}
+
+/* CHAT AREA */
+
+.chat-container{
+flex:1;
+display:flex;
+flex-direction:column;
+}
+
+.chat-header{
+padding:14px;
+border-bottom:1px solid var(--border);
+font-weight:600;
+}
+
+.chat-area{
+flex:1;
+overflow:auto;
+padding:20px;
+position:relative;
+}
+
+/* MOVIE BOT INTRO */
+
+.bot-intro{
+position:absolute;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+text-align:center;
+pointer-events:none;
+}
+
+.bot-title{
+font-size:60px;
+font-weight:700;
+color:#6366f1;
+text-shadow:
+0 0 10px #6366f1,
+0 0 20px #6366f1,
+0 0 40px #6366f1;
+animation:glow 2s infinite alternate;
+}
+
+.bot-sub{
+font-size:22px;
+opacity:0.8;
+margin-top:10px;
+}
+
+@keyframes glow{
+from{
+text-shadow:
+0 0 10px #6366f1,
+0 0 20px #6366f1,
+0 0 40px #6366f1;
+}
+to{
+text-shadow:
+0 0 20px #8b5cf6,
+0 0 40px #8b5cf6,
+0 0 80px #8b5cf6;
+}
+}
+
+/* MESSAGES */
+
+.message-row{
+display:flex;
+margin-bottom:12px;
+}
+
+.message-row.user{
+justify-content:flex-end;
+}
+
+.message{
+padding:10px 14px;
+border-radius:10px;
+max-width:60%;
+white-space:pre-line;
+}
+
+.message-row.ai .message{
+background:var(--bot);
+border:1px solid var(--border);
+}
+
+.message-row.user .message{
+background:var(--user);
+color:white;
+}
+
+/* INPUT */
+
+.input-area{
+display:flex;
+padding:14px;
+border-top:1px solid var(--border);
+}
+
+textarea{
+flex:1;
+resize:none;
+padding:10px;
+border-radius:6px;
+border:1px solid var(--border);
+font-family:Outfit;
+}
+
+.send-btn{
+margin-left:10px;
+background:#6366f1;
+color:white;
+border:none;
+padding:10px 14px;
+border-radius:6px;
+cursor:pointer;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+
+<div class="brand">
+Movie AI
+<button class="theme-btn" onclick="toggleTheme()">🌙</button>
+</div>
+
+<div class="new-chat" onclick="createChat()">New Chat</div>
+
+<input id="chatSearch" class="chat-search" placeholder="Search chats..." oninput="filterChats()">
+
+<div id="chatList" class="chat-list"></div>
+
+</div>
+
+<div class="chat-container">
+
+<div id="chatHeader" class="chat-header">Chat</div>
+
+<div id="chatArea" class="chat-area">
+
+<div id="botIntro" class="bot-intro">
+<div class="bot-title">🎬 Movie Bot</div>
+<div class="bot-sub">Ask any movies</div>
+</div>
+
+</div>
+
+<div class="input-area">
+<textarea id="userInput" rows="1" placeholder="Type movie name..."></textarea>
+<button class="send-btn" onclick="sendMessage()">Send</button>
+</div>
+
+</div>
+
+<script>
+
+/* MOVIE DATABASE */
+const movies = [
+    {movieName:"Nayakan",genres:"Crime, Drama",releaseYear:"1987",director:"Mani Ratnam",imdbRating:"8.6",mainStars:"Kamal Haasan, Saranya Ponvannan"},
+    {movieName:"Anbe Sivam",genres:"Comedy, Drama",releaseYear:"2003",director:"Sundar C.",imdbRating:"8.6",mainStars:"Kamal Haasan, R. Madhavan"},
+    {movieName:"Thalapathi",genres:"Crime, Drama",releaseYear:"1991",director:"Mani Ratnam",imdbRating:"8.5",mainStars:"Rajinikanth, Mammootty"},
+    {movieName:"Ratsasan",genres:"Crime, Thriller",releaseYear:"2018",director:"Ram Kumar",imdbRating:"8.3",mainStars:"Vishnu Vishal, Amala Paul"},
+    {movieName:"96",genres:"Romance, Drama",releaseYear:"2018",director:"C. Prem Kumar",imdbRating:"8.5",mainStars:"Vijay Sethupathi, Trisha"},
+    {movieName:"Kaithi",genres:"Action, Thriller",releaseYear:"2019",director:"Lokesh Kanagaraj",imdbRating:"8.4",mainStars:"Karthi, Narain"},
+    {movieName:"Baasha",genres:"Action, Crime",releaseYear:"1995",director:"Suresh Krissna",imdbRating:"8.3",mainStars:"Rajinikanth, Nagma"},
+    {movieName:"Thevar Magan",genres:"Drama",releaseYear:"1992",director:"Bharathan",imdbRating:"8.7",mainStars:"Kamal Haasan, Sivaji Ganesan"},
+    {movieName:"Vaaranam Aayiram",genres:"Romance, Drama",releaseYear:"2008",director:"Gautham Vasudev Menon",imdbRating:"8.2",mainStars:"Suriya, Sameera Reddy"},
+    {movieName:"Visaranai",genres:"Crime, Drama",releaseYear:"2015",director:"Vetrimaaran",imdbRating:"8.4",mainStars:"Dinesh, Samuthirakani"},
+    {movieName:"Thani Oruvan",genres:"Action, Thriller",releaseYear:"2015",director:"Mohan Raja",imdbRating:"8.4",mainStars:"Jayam Ravi, Arvind Swamy"},
+    {movieName:"Kaaka Muttai",genres:"Drama",releaseYear:"2015",director:"M. Manikandan",imdbRating:"8.6",mainStars:"Ramesh, Vignesh"},
+    {movieName:"Soodhu Kavvum",genres:"Crime, Comedy",releaseYear:"2013",director:"Nalan Kumarasamy",imdbRating:"8.3",mainStars:"Vijay Sethupathi, Bobby Simha"},
+    {movieName:"Subramaniapuram",genres:"Crime, Drama",releaseYear:"2008",director:"M. Sasikumar",imdbRating:"8.4",mainStars:"Jai, Swathi"},
+    {movieName:"Paruthiveeran",genres:"Drama",releaseYear:"2007",director:"Ameer Sultan",imdbRating:"8.2",mainStars:"Karthi, Priyamani"},
+    {movieName:"Aadukalam",genres:"Drama",releaseYear:"2011",director:"Vetrimaaran",imdbRating:"8.1",mainStars:"Dhanush, Taapsee Pannu"},
+    {movieName:"Soorarai Pottru",genres:"Drama",releaseYear:"2020",director:"Sudha Kongara",imdbRating:"8.7",mainStars:"Suriya, Aparna Balamurali"},
+    {movieName:"Sarpatta Parambarai",genres:"Sports, Drama",releaseYear:"2021",director:"Pa. Ranjith",imdbRating:"8.5",mainStars:"Arya, Dushara Vijayan"},
+    {movieName:"Vikram Vedha",genres:"Crime, Thriller",releaseYear:"2017",director:"Pushkar-Gayathri",imdbRating:"8.2",mainStars:"R. Madhavan, Vijay Sethupathi"},
+    {movieName:"Iruvar",genres:"Drama",releaseYear:"1997",director:"Mani Ratnam",imdbRating:"8.4",mainStars:"Mohanlal, Prakash Raj"},
+    {movieName:"Kannathil Muthamittal",genres:"Drama",releaseYear:"2002",director:"Mani Ratnam",imdbRating:"8.4",mainStars:"R. Madhavan, Simran"},
+    {movieName:"Pudhupettai",genres:"Crime, Drama",releaseYear:"2006",director:"Selvaraghavan",imdbRating:"8.1",mainStars:"Dhanush, Sneha"},
+    {movieName:"Vada Chennai",genres:"Crime, Drama",releaseYear:"2018",director:"Vetrimaaran",imdbRating:"8.5",mainStars:"Dhanush, Aishwarya Rajesh"},
+    {movieName:"Asuran",genres:"Action, Drama",releaseYear:"2019",director:"Vetrimaaran",imdbRating:"8.4",mainStars:"Dhanush, Manju Warrier"},
+    {movieName:"Karnan",genres:"Action, Drama",releaseYear:"2021",director:"Mari Selvaraj",imdbRating:"8.2",mainStars:"Dhanush, Rajisha Vijayan"},
+    {movieName:"Theeran Adhigaaram Ondru",genres:"Action, Crime",releaseYear:"2017",director:"H. Vinoth",imdbRating:"8.2",mainStars:"Karthi, Rakul Preet Singh"},
+    {movieName:"Mudhalvan",genres:"Political, Thriller",releaseYear:"1999",director:"Shankar",imdbRating:"8.2",mainStars:"Arjun, Manisha Koirala"},
+    {movieName:"Anniyan",genres:"Psychological, Thriller",releaseYear:"2005",director:"Shankar",imdbRating:"8.2",mainStars:"Vikram, Sadha"},
+    {movieName:"Ghilli",genres:"Action, Sports",releaseYear:"2004",director:"Dharani",imdbRating:"8.1",mainStars:"Vijay, Trisha"},
+    {movieName:"Michael Madana Kama Rajan",genres:"Comedy",releaseYear:"1990",director:"Singeetam Srinivasa Rao",imdbRating:"8.5",mainStars:"Kamal Haasan, Urvashi"},
+    {movieName:"Moondram Pirai",genres:"Romance, Drama",releaseYear:"1982",director:"Balu Mahendra",imdbRating:"8.6",mainStars:"Kamal Haasan, Sridevi"},
+    {movieName:"Mullum Malarum",genres:"Drama",releaseYear:"1978",director:"J. Mahendran",imdbRating:"8.3",mainStars:"Rajinikanth, Shoba"},
+    {movieName:"Thillu Mullu",genres:"Comedy",releaseYear:"1981",director:"K. Balachander",imdbRating:"8.3",mainStars:"Rajinikanth, Madhavi"},
+    {movieName:"Hey Ram",genres:"Historical, Drama",releaseYear:"2000",director:"Kamal Haasan",imdbRating:"8.0",mainStars:"Kamal Haasan, Shah Rukh Khan"},
+    {movieName:"Virumaandi",genres:"Action, Drama",releaseYear:"2004",director:"Kamal Haasan",imdbRating:"8.5",mainStars:"Kamal Haasan, Pasupathy"},
+    {movieName:"Panchathanthiram",genres:"Comedy",releaseYear:"2002",director:"K. S. Ravikumar",imdbRating:"8.2",mainStars:"Kamal Haasan, Jayaram"},
+    {movieName:"Alaipayuthey",genres:"Romance, Drama",releaseYear:"2000",director:"Mani Ratnam",imdbRating:"8.3",mainStars:"R. Madhavan, Shalini"},
+    {movieName:"Kuruthipunal",genres:"Action, Thriller",releaseYear:"1995",director:"P. C. Sreeram",imdbRating:"8.5",mainStars:"Kamal Haasan, Arjun"},
+    {movieName:"Mahanadi",genres:"Drama",releaseYear:"1994",director:"Santhana Bharathi",imdbRating:"8.5",mainStars:"Kamal Haasan, Sukanya"},
+    {movieName:"Mandela",genres:"Comedy, Drama",releaseYear:"2021",director:"Madonne Ashwin",imdbRating:"8.4",mainStars:"Yogi Babu, Sheela Rajkumar"},
+    {movieName:"Por Thozhil",genres:"Crime, Thriller",releaseYear:"2023",director:"Vignesh Raja",imdbRating:"8.0",mainStars:"Ashok Selvan, Sarathkumar"},
+    {movieName:"Jai Bhim",genres:"Legal, Drama",releaseYear:"2021",director:"T. J. Gnanavel",imdbRating:"8.9",mainStars:"Suriya, Lijomol Jose"},
+    {movieName:"Pariyerum Perumal",genres:"Drama",releaseYear:"2018",director:"Mari Selvaraj",imdbRating:"8.7",mainStars:"Kathir, Anandhi"},
+    {movieName:"Kadaisi Vivasayi",genres:"Drama",releaseYear:"2021",director:"M. Manikandan",imdbRating:"8.7",mainStars:"Nallandi, Vijay Sethupathi"},
+    {movieName:"Gargi",genres:"Drama",releaseYear:"2022",director:"Gautham Ramachandran",imdbRating:"8.1",mainStars:"Sai Pallavi"},
+    {movieName:"Dada",genres:"Romance, Drama",releaseYear:"2023",director:"Ganesh K. Babu",imdbRating:"8.1",mainStars:"Kavin, Aparna Das"},
+    {movieName:"Parking",genres:"Drama",releaseYear:"2023",director:"Ramkumar Balakrishnan",imdbRating:"8.2",mainStars:"Harish Kalyan, Indhuja"},
+    {movieName:"Viduthalai Part 1",genres:"Crime, Drama",releaseYear:"2023",director:"Vetrimaaran",imdbRating:"8.1",mainStars:"Soori, Vijay Sethupathi"},
+    {movieName:"Maanaadu",genres:"Sci-Fi, Thriller",releaseYear:"2021",director:"Venkat Prabhu",imdbRating:"8.3",mainStars:"Silambarasan, S. J. Suryah"},
+    {movieName:"Vikram",genres:"Action, Thriller",releaseYear:"2022",director:"Lokesh Kanagaraj",imdbRating:"8.4",mainStars:"Kamal Haasan, Vijay Sethupathi"},
+    {movieName:"Sethu",genres:"Romance, Drama",releaseYear:"1999",director:"Bala",imdbRating:"8.2",mainStars:"Vikram, Abitha"},
+    {movieName:"Aaranya Kaandam",genres:"Crime, Thriller",releaseYear:"2011",director:"Thiagarajan Kumararaja",imdbRating:"8.6",mainStars:"Jackie Shroff, Ravi Krishna"},
+    {movieName:"Irudhi Suttru",genres:"Sports, Drama",releaseYear:"2016",director:"Sudha Kongara",imdbRating:"7.9",mainStars:"R. Madhavan, Ritika Singh"},
+    {movieName:"Thupparivaalan",genres:"Detective, Thriller",releaseYear:"2017",director:"Mysskin",imdbRating:"7.5",mainStars:"Vishal, Prasanna"},
+    {movieName:"Mankatha",genres:"Action, Thriller",releaseYear:"2011",director:"Venkat Prabhu",imdbRating:"7.6",mainStars:"Ajith Kumar, Arjun"},
+    {movieName:"Padayappa",genres:"Action, Drama",releaseYear:"1999",director:"K. S. Ravikumar",imdbRating:"8.2",mainStars:"Rajinikanth, Ramya Krishnan"},
+    {movieName:"Chandramukhi",genres:"Horror, Comedy",releaseYear:"2005",director:"P. Vasu",imdbRating:"7.2",mainStars:"Rajinikanth, Jyothika"},
+    {movieName:"Indian",genres:"Action, Drama",releaseYear:"1996",director:"Shankar",imdbRating:"8.1",mainStars:"Kamal Haasan, Manisha Koirala"},
+    {movieName:"Gentleman",genres:"Action, Thriller",releaseYear:"1993",director:"Shankar",imdbRating:"7.8",mainStars:"Arjun, Madhoo"},
+    {movieName:"Sivaji",genres:"Action, Drama",releaseYear:"2007",director:"Shankar",imdbRating:"7.5",mainStars:"Rajinikanth, Shriya Saran"},
+    {movieName:"Enthiran",genres:"Sci-Fi, Action",releaseYear:"2010",director:"Shankar",imdbRating:"7.8",mainStars:"Rajinikanth, Aishwarya Rai"},
+    {movieName:"Deiva Thirumagal",genres:"Drama",releaseYear:"2011",director:"A. L. Vijay",imdbRating:"8.2",mainStars:"Vikram, Anushka Shetty"},
+    {movieName:"Kandukondain Kandukondain",genres:"Romance, Drama",releaseYear:"2000",director:"Rajiv Menon",imdbRating:"7.6",mainStars:"Ajith Kumar, Mammootty"},
+    {movieName:"Minnale",genres:"Romance",releaseYear:"2001",director:"Gautham Vasudev Menon",imdbRating:"7.8",mainStars:"R. Madhavan, Reema Sen"},
+    {movieName:"Kushi",genres:"Romance",releaseYear:"2000",director:"S. J. Suryah",imdbRating:"7.6",mainStars:"Vijay, Jyothika"},
+    {movieName:"Ayirathil Oruvan",genres:"Adventure, Fantasy",releaseYear:"2010",director:"Selvaraghavan",imdbRating:"8.0",mainStars:"Karthi, Andrea Jeremiah"},
+    {movieName:"Run",genres:"Action, Romance",releaseYear:"2002",director:"N. Lingusamy",imdbRating:"7.2",mainStars:"R. Madhavan, Meera Jasmine"},
+    {movieName:"Paiyaa",genres:"Action, Romance",releaseYear:"2010",director:"N. Lingusamy",imdbRating:"6.8",mainStars:"Karthi, Tamannaah"},
+    {movieName:"Singam",genres:"Action",releaseYear:"2010",director:"Hari",imdbRating:"6.8",mainStars:"Suriya, Anushka Shetty"},
+    {movieName:"Singam 2",genres:"Action",releaseYear:"2013",director:"Hari",imdbRating:"6.5",mainStars:"Suriya, Anushka Shetty"},
+    {movieName:"Billa",genres:"Action, Thriller",releaseYear:"2007",director:"Vishnuvardhan",imdbRating:"7.3",mainStars:"Ajith Kumar, Nayanthara"},
+    {movieName:"Nerkonda Paarvai",genres:"Courtroom, Drama",releaseYear:"2019",director:"H. Vinoth",imdbRating:"7.7",mainStars:"Ajith Kumar, Shraddha Srinath"},
+    {movieName:"Doctor",genres:"Action, Comedy",releaseYear:"2021",director:"Nelson Dilipkumar",imdbRating:"7.6",mainStars:"Sivakarthikeyan, Priyanka Mohan"},
+    {movieName:"Master",genres:"Action",releaseYear:"2021",director:"Lokesh Kanagaraj",imdbRating:"7.8",mainStars:"Vijay, Vijay Sethupathi"},
+    {movieName:"Thiruchitrambalam",genres:"Romance, Drama",releaseYear:"2022",director:"Mithran Jawahar",imdbRating:"7.9",mainStars:"Dhanush, Nithya Menen"},
+    {movieName:"Jailer",genres:"Action",releaseYear:"2023",director:"Nelson Dilipkumar",imdbRating:"7.2",mainStars:"Rajinikanth, Tamannaah"},
+    {movieName:"Leo",genres:"Action, Thriller",releaseYear:"2023",director:"Lokesh Kanagaraj",imdbRating:"7.3",mainStars:"Vijay, Trisha"},
+    {movieName:"Captain Miller",genres:"Action",releaseYear:"2024",director:"Arun Matheswaran",imdbRating:"7.5",mainStars:"Dhanush, Priyanka Arul Mohan"},
+    {movieName:"Viduthalai Part 2",genres:"Crime, Drama",releaseYear:"2024",director:"Vetrimaaran",imdbRating:"7.5",mainStars:"Soori, Vijay Sethupathi"},
+    {movieName:"Super Deluxe",genres:"Drama",releaseYear:"2019",director:"Thiagarajan Kumararaja",imdbRating:"8.4",mainStars:"Vijay Sethupathi, Fahadh Faasil"},
+    {movieName:"Seethakaathi",genres:"Drama",releaseYear:"2018",director:"Balaji Tharaneetharan",imdbRating:"7.0",mainStars:"Vijay Sethupathi"},
+    {movieName:"Iraivi",genres:"Drama",releaseYear:"2016",director:"Karthik Subbaraj",imdbRating:"7.6",mainStars:"Vijay Sethupathi, Bobby Simha"},
+    {movieName:"Raatchasan",genres:"Crime, Thriller",releaseYear:"2018",director:"Ram Kumar",imdbRating:"8.3",mainStars:"Vishnu Vishal, Amala Paul"},
+    {movieName:"Thadam",genres:"Crime, Thriller",releaseYear:"2019",director:"Magizh Thirumeni",imdbRating:"8.2",mainStars:"Arun Vijay, Tanya Hope"},
+    {movieName:"Maaveeran",genres:"Action, Drama",releaseYear:"2023",director:"Madonne Ashwin",imdbRating:"7.5",mainStars:"Sivakarthikeyan, Aditi Shankar"},
+    {movieName:"Love Today",genres:"Romance, Comedy",releaseYear:"2022",director:"Pradeep Ranganathan",imdbRating:"8.0",mainStars:"Pradeep Ranganathan, Ivana"},
+    {movieName:"Good Night",genres:"Romance, Comedy",releaseYear:"2023",director:"Vinayak Chandrasekaran",imdbRating:"7.8",mainStars:"Manikandan, Meetha Raghunath"},
+    {movieName:"Ayothi",genres:"Drama",releaseYear:"2023",director:"R. Manthira Moorthy",imdbRating:"8.0",mainStars:"Sasikumar, Preethi Asrani"},
+    {movieName:"Blue Star",genres:"Sports, Drama",releaseYear:"2024",director:"S. Jayakumar",imdbRating:"7.5",mainStars:"Ashok Selvan, Keerthi Pandian"},
+    {movieName:"Raayan",genres:"Action, Drama",releaseYear:"2024",director:"Dhanush",imdbRating:"7.0",mainStars:"Dhanush, Sundeep Kishan"},
+    {movieName:"Thangalaan",genres:"Action, Period Drama",releaseYear:"2024",director:"Pa. Ranjith",imdbRating:"7.5",mainStars:"Vikram, Parvathy Thiruvothu"},
+    {movieName:"Veeran",genres:"Superhero",releaseYear:"2023",director:"A. R. K. Saravan",imdbRating:"6.6",mainStars:"Hiphop Tamizha, Athira Raj"},
+    {movieName:"Enemy",genres:"Action, Thriller",releaseYear:"2021",director:"Anand Shankar",imdbRating:"6.4",mainStars:"Vishal, Arya"},
+    {movieName:"Ayogya",genres:"Action",releaseYear:"2019",director:"Venkat Mohan",imdbRating:"7.0",mainStars:"Vishal, Raashi Khanna"},
+    {movieName:"Kanaa",genres:"Sports, Drama",releaseYear:"2018",director:"Arunraja Kamaraj",imdbRating:"7.4",mainStars:"Aishwarya Rajesh, Sathyaraj"},
+    {movieName:"Bigil",genres:"Sports, Drama",releaseYear:"2019",director:"Atlee",imdbRating:"6.8",mainStars:"Vijay, Nayanthara"},
+    {movieName:"Sarkar",genres:"Action, Political",releaseYear:"2018",director:"A. R. Murugadoss",imdbRating:"6.7",mainStars:"Vijay, Keerthy Suresh"},
+    {movieName:"Theri",genres:"Action",releaseYear:"2016",director:"Atlee",imdbRating:"7.4",mainStars:"Vijay, Samantha"},
+    {movieName:"Pokkiri",genres:"Action",releaseYear:"2007",director:"Prabhu Deva",imdbRating:"7.4",mainStars:"Vijay, Asin"},
+    {movieName:"Friends",genres:"Comedy, Drama",releaseYear:"2001",director:"Siddique",imdbRating:"7.9",mainStars:"Vijay, Suriya"},
+    {movieName:"Viswasam",genres:"Action, Drama",releaseYear:"2019",director:"Siva",imdbRating:"6.5",mainStars:"Ajith Kumar, Nayanthara"},
+    {movieName:"Vedalam",genres:"Action",releaseYear:"2015",director:"Siva",imdbRating:"6.3",mainStars:"Ajith Kumar, Shruti Haasan"},
+    {movieName:"Veeram",genres:"Action",releaseYear:"2014",director:"Siva",imdbRating:"6.5",mainStars:"Ajith Kumar, Tamannaah"},
+    {movieName:"Arrambam",genres:"Action, Thriller",releaseYear:"2013",director:"Vishnuvardhan",imdbRating:"7.0",mainStars:"Ajith Kumar, Nayanthara"},
+    {movieName:"Yennai Arindhaal",genres:"Action, Thriller",releaseYear:"2015",director:"Gautham Vasudev Menon",imdbRating:"7.3",mainStars:"Ajith Kumar, Trisha"},
+    {movieName:"Valimai",genres:"Action",releaseYear:"2022",director:"H. Vinoth",imdbRating:"6.1",mainStars:"Ajith Kumar, Huma Qureshi"},
+    {movieName:"Thunivu",genres:"Action",releaseYear:"2023",director:"H. Vinoth",imdbRating:"6.1",mainStars:"Ajith Kumar, Manju Warrier"},
+    {movieName:"Kabali",genres:"Action, Drama",releaseYear:"2016",director:"Pa. Ranjith",imdbRating:"6.0",mainStars:"Rajinikanth, Radhika Apte"},
+    {movieName:"Kaala",genres:"Action, Drama",releaseYear:"2018",director:"Pa. Ranjith",imdbRating:"6.6",mainStars:"Rajinikanth, Huma Qureshi"},
+    {movieName:"Darbar",genres:"Action",releaseYear:"2020",director:"A. R. Murugadoss",imdbRating:"6.0",mainStars:"Rajinikanth, Nayanthara"},
+    {movieName:"Lingaa",genres:"Action, Drama",releaseYear:"2014",director:"K. S. Ravikumar",imdbRating:"5.6",mainStars:"Rajinikanth, Anushka Shetty"},
+    {movieName:"Baba",genres:"Fantasy, Drama",releaseYear:"2002",director:"Suresh Krissna",imdbRating:"5.2",mainStars:"Rajinikanth, Manisha Koirala"},
+    {movieName:"Kuselan",genres:"Drama",releaseYear:"2008",director:"P. Vasu",imdbRating:"5.3",mainStars:"Rajinikanth, Pasupathy"},
+    {movieName:"Kochadaiiyaan",genres:"Animation, Action",releaseYear:"2014",director:"Soundarya Rajinikanth",imdbRating:"6.2",mainStars:"Rajinikanth, Deepika Padukone"},
+    {movieName:"Maamannan",genres:"Political, Drama",releaseYear:"2023",director:"Mari Selvaraj",imdbRating:"6.8",mainStars:"Udhayanidhi Stalin, Vadivelu"},
+    {movieName:"Cobra",genres:"Action, Thriller",releaseYear:"2022",director:"R. Ajay Gnanamuthu",imdbRating:"6.1",mainStars:"Vikram, Srinidhi Shetty"},
+    {movieName:"Pithamagan",genres:"Drama",releaseYear:"2003",director:"Bala",imdbRating:"8.3",mainStars:"Vikram, Suriya"},
+    {movieName:"Anjathe",genres:"Crime, Thriller",releaseYear:"2008",director:"Mysskin",imdbRating:"8.0",mainStars:"Narain, Prasanna"},
+    {movieName:"Kaadhal",genres:"Romance, Drama",releaseYear:"2004",director:"Balaji Sakthivel",imdbRating:"8.0",mainStars:"Bharath, Sandhya"},
+    {movieName:"Kadhal Konden",genres:"Romance, Thriller",releaseYear:"2003",director:"Selvaraghavan",imdbRating:"7.8",mainStars:"Dhanush, Sonia Agarwal"},
+    {movieName:"Polladhavan",genres:"Action, Crime",releaseYear:"2007",director:"Vetrimaaran",imdbRating:"7.7",mainStars:"Dhanush, Divya Spandana"},
+    {movieName:"Jigarthanda",genres:"Crime, Thriller",releaseYear:"2014",director:"Karthik Subbaraj",imdbRating:"8.2",mainStars:"Siddharth, Bobby Simha"},
+    {movieName:"Jigarthanda Double X",genres:"Action, Drama",releaseYear:"2023",director:"Karthik Subbaraj",imdbRating:"8.0",mainStars:"Raghava Lawrence, S. J. Suryah"},
+    {movieName:"Maari",genres:"Action, Comedy",releaseYear:"2015",director:"Balaji Mohan",imdbRating:"6.3",mainStars:"Dhanush, Kajal Aggarwal"},
+    {movieName:"Maari 2",genres:"Action, Comedy",releaseYear:"2018",director:"Balaji Mohan",imdbRating:"5.6",mainStars:"Dhanush, Sai Pallavi"},
+    {movieName:"VIP (Velaiyilla Pattathari)",genres:"Comedy, Drama",releaseYear:"2014",director:"Velraj",imdbRating:"7.8",mainStars:"Dhanush, Amala Paul"},
+    {movieName:"VIP 2",genres:"Drama",releaseYear:"2017",director:"Soundarya Rajinikanth",imdbRating:"5.3",mainStars:"Dhanush, Kajol"},
+    {movieName:"Remo",genres:"Romance, Comedy",releaseYear:"2016",director:"Bakkiyaraj Kannan",imdbRating:"5.7",mainStars:"Sivakarthikeyan, Keerthy Suresh"},
+    {movieName:"Don",genres:"Comedy, Drama",releaseYear:"2022",director:"Cibi Chakaravarthi",imdbRating:"7.5",mainStars:"Sivakarthikeyan, Priyanka Mohan"},
+    {movieName:"Ethir Neechal",genres:"Sports, Comedy",releaseYear:"2013",director:"R. S. Durai Senthilkumar",imdbRating:"7.3",mainStars:"Sivakarthikeyan, Priya Anand"},
+    {movieName:"Varisu",genres:"Drama",releaseYear:"2023",director:"Vamsi Paidipally",imdbRating:"6.2",mainStars:"Vijay, Rashmika Mandanna"},
+    {movieName:"Beast",genres:"Action, Thriller",releaseYear:"2022",director:"Nelson Dilipkumar",imdbRating:"5.3",mainStars:"Vijay, Pooja Hegde"},
+    {movieName:"Thalaivaa",genres:"Action, Drama",releaseYear:"2013",director:"A. L. Vijay",imdbRating:"6.2",mainStars:"Vijay, Amala Paul"},
+    {movieName:"Bairavaa",genres:"Action",releaseYear:"2017",director:"Bharathan",imdbRating:"5.9",mainStars:"Vijay, Keerthy Suresh"},
+    {movieName:"Jilla",genres:"Action, Drama",releaseYear:"2014",director:"R. T. Neason",imdbRating:"6.1",mainStars:"Vijay, Mohanlal"},
+    {movieName:"Kuruvi",genres:"Action",releaseYear:"2008",director:"Dharani",imdbRating:"4.3",mainStars:"Vijay, Trisha"},
+    {movieName:"Sura",genres:"Action",releaseYear:"2010",director:"S. P. Rajkumar",imdbRating:"3.1",mainStars:"Vijay, Tamannaah"},
+    {movieName:"Puli",genres:"Fantasy, Action",releaseYear:"2015",director:"Chimbu Deven",imdbRating:"4.3",mainStars:"Vijay, Sridevi"},
+    {movieName:"Kaavalan",genres:"Romance, Action",releaseYear:"2011",director:"Siddique",imdbRating:"6.9",mainStars:"Vijay, Asin"},
+    {movieName:"Priyamaanavale",genres:"Romance",releaseYear:"2000",director:"K. Selva Bharathy",imdbRating:"7.0",mainStars:"Vijay, Simran"},
+    {movieName:"Badri",genres:"Action, Romance",releaseYear:"2001",director:"P. A. Arun Prasad",imdbRating:"6.2",mainStars:"Vijay, Bhumika Chawla"},
+    {movieName:"Aasal",genres:"Action",releaseYear:"2010",director:"Saran",imdbRating:"4.8",mainStars:"Ajith Kumar, Sameera Reddy"},
+    {movieName:"Billa 2",genres:"Action",releaseYear:"2012",director:"Chakri Toleti",imdbRating:"6.2",mainStars:"Ajith Kumar, Parvathy Omanakuttan"},
+    {movieName:"Veerame Vaagai Soodum",genres:"Action",releaseYear:"2022",director:"Thu Pa Saravanan",imdbRating:"6.1",mainStars:"Vishal, Dimple Hayathi"},
+    {movieName:"Kanchana",genres:"Horror, Comedy",releaseYear:"2011",director:"Raghava Lawrence",imdbRating:"6.6",mainStars:"Raghava Lawrence, Lakshmi Rai"},
+    {movieName:"Kanchana 2",genres:"Horror, Comedy",releaseYear:"2015",director:"Raghava Lawrence",imdbRating:"5.5",mainStars:"Raghava Lawrence, Taapsee Pannu"},
+    {movieName:"Aranmanai",genres:"Horror, Comedy",releaseYear:"2014",director:"Sundar C",imdbRating:"5.1",mainStars:"Sundar C, Hansika"},
+    {movieName:"Aranmanai 2",genres:"Horror",releaseYear:"2016",director:"Sundar C",imdbRating:"4.3",mainStars:"Siddharth, Trisha"},
+    {movieName:"Aranmanai 3",genres:"Horror",releaseYear:"2021",director:"Sundar C",imdbRating:"4.5",mainStars:"Arya, Raashi Khanna"},
+    {movieName:"Thimiru",genres:"Action",releaseYear:"2006",director:"Tarun Gopi",imdbRating:"6.4",mainStars:"Vishal, Reema Sen"},
+    {movieName:"Sandakozhi",genres:"Action",releaseYear:"2005",director:"N. Lingusamy",imdbRating:"7.2",mainStars:"Vishal, Meera Jasmine"},
+    {movieName:"Vettai",genres:"Action",releaseYear:"2012",director:"N. Lingusamy",imdbRating:"6.1",mainStars:"Arya, Madhavan"},
+    {movieName:"Bheema",genres:"Action",releaseYear:"2008",director:"N. Lingusamy",imdbRating:"5.6",mainStars:"Vikram, Trisha"},
+    {movieName:"Singam 3",genres:"Action",releaseYear:"2017",director:"Hari",imdbRating:"6.0",mainStars:"Suriya, Anushka Shetty"},
+    {movieName:"Kaappaan",genres:"Action, Thriller",releaseYear:"2019",director:"K. V. Anand",imdbRating:"6.5",mainStars:"Suriya, Mohanlal"},
+    {movieName:"Etharkkum Thunindhavan",genres:"Action",releaseYear:"2022",director:"Pandiraj",imdbRating:"6.4",mainStars:"Suriya, Priyanka Arul Mohan"},
+    {movieName:"Vendhu Thanindhathu Kaadu",genres:"Crime, Drama",releaseYear:"2022",director:"Gautham Vasudev Menon",imdbRating:"7.3",mainStars:"Silambarasan, Siddhi Idnani"},
+    {movieName:"Pathu Thala",genres:"Action",releaseYear:"2023",director:"Obeli N. Krishna",imdbRating:"6.7",mainStars:"Silambarasan, Gautham Karthik"},
+    {movieName:"Achcham Yenbadhu Madamaiyada",genres:"Romance, Action",releaseYear:"2016",director:"Gautham Vasudev Menon",imdbRating:"6.3",mainStars:"Silambarasan, Manjima Mohan"},
+    {movieName:"Manithan",genres:"Drama",releaseYear:"2016",director:"I. Ahmed",imdbRating:"7.2",mainStars:"Udhayanidhi Stalin, Hansika"},
+    {movieName:"Psycho",genres:"Thriller",releaseYear:"2020",director:"Mysskin",imdbRating:"6.3",mainStars:"Udhayanidhi Stalin, Aditi Rao Hydari"},
+    {movieName:"Writer",genres:"Crime, Drama",releaseYear:"2021",director:"Franklin Jacob",imdbRating:"7.9",mainStars:"Samuthirakani, Dileeban"},
+    {movieName:"Seemaraja",genres:"Action, Comedy",releaseYear:"2018",director:"Ponram",imdbRating:"4.4",mainStars:"Sivakarthikeyan, Samantha"},
+    {movieName:"Rajini Murugan",genres:"Comedy, Drama",releaseYear:"2016",director:"Ponram",imdbRating:"5.8",mainStars:"Sivakarthikeyan, Keerthy Suresh"},
+    {movieName:"Varuthapadatha Valibar Sangam",genres:"Comedy",releaseYear:"2013",director:"Ponram",imdbRating:"7.0",mainStars:"Sivakarthikeyan, Sri Divya"},
+    {movieName:"Hero",genres:"Action",releaseYear:"2019",director:"P. S. Mithran",imdbRating:"6.3",mainStars:"Sivakarthikeyan, Arjun"},
+    {movieName:"Ayalaan",genres:"Sci-Fi",releaseYear:"2024",director:"R. Ravikumar",imdbRating:"6.5",mainStars:"Sivakarthikeyan, Rakul Preet Singh"},
+    {movieName:"Thangamagan",genres:"Drama",releaseYear:"2015",director:"Velraj",imdbRating:"6.1",mainStars:"Dhanush, Samantha"},
+    {movieName:"Kodi",genres:"Political, Drama",releaseYear:"2016",director:"R. S. Durai Senthilkumar",imdbRating:"6.7",mainStars:"Dhanush, Trisha"},
+    {movieName:"Thodari",genres:"Thriller",releaseYear:"2016",director:"Prabhu Solomon",imdbRating:"4.8",mainStars:"Dhanush, Keerthy Suresh"},
+    {movieName:"Jagame Thandhiram",genres:"Action, Crime",releaseYear:"2021",director:"Karthik Subbaraj",imdbRating:"5.8",mainStars:"Dhanush, Aishwarya Lekshmi"},
+    {movieName:"Maaran",genres:"Thriller",releaseYear:"2022",director:"Karthick Naren",imdbRating:"4.7",mainStars:"Dhanush, Malavika Mohanan"},
+    {movieName:"Saamy Square",genres:"Action",releaseYear:"2018",director:"Hari",imdbRating:"4.5",mainStars:"Vikram, Keerthy Suresh"},
+    {movieName:"Sketch",genres:"Action",releaseYear:"2018",director:"Vijay Chander",imdbRating:"5.6",mainStars:"Vikram, Tamannaah"},
+    {movieName:"Dhruva Natchathiram",genres:"Action, Thriller",releaseYear:"2024",director:"Gautham Vasudev Menon",imdbRating:"7.0",mainStars:"Vikram, Ritu Varma"},
+    {movieName:"Ayngaran",genres:"Action",releaseYear:"2022",director:"Ravi Arasu",imdbRating:"5.8",mainStars:"G. V. Prakash Kumar, Mahima Nambiar"},
+    {movieName:"Bachelor",genres:"Romance",releaseYear:"2021",director:"Satish Selvakumar",imdbRating:"6.1",mainStars:"G. V. Prakash Kumar, Divyabharathi"},
+    {movieName:"Sarvam Thaala Mayam",genres:"Drama, Music",releaseYear:"2019",director:"Rajiv Menon",imdbRating:"7.6",mainStars:"G. V. Prakash Kumar, Aparna Balamurali"},
+    {movieName:"Oh My Kadavule",genres:"Romance, Fantasy",releaseYear:"2020",director:"Ashwath Marimuthu",imdbRating:"8.1",mainStars:"Ashok Selvan, Ritika Singh"},
+    {movieName:"Thiruda Thiruda",genres:"Action, Comedy",releaseYear:"1993",director:"Mani Ratnam",imdbRating:"7.9",mainStars:"Prashanth, Anand"},
+    {movieName:"Unnaipol Oruvan",genres:"Thriller",releaseYear:"2009",director:"Chakri Toleti",imdbRating:"7.9",mainStars:"Kamal Haasan, Mohanlal"},
+    {movieName:"Gunaa",genres:"Romance, Drama",releaseYear:"1991",director:"Santhana Bharathi",imdbRating:"8.0",mainStars:"Kamal Haasan, Roshini"},
+    {movieName:"Rajapaarvai",genres:"Romance",releaseYear:"1981",director:"Singeetam Srinivasa Rao",imdbRating:"7.6",mainStars:"Kamal Haasan, Madhavi"},
+    {movieName:"Johnny",genres:"Drama",releaseYear:"1980",director:"J. Mahendran",imdbRating:"7.8",mainStars:"Rajinikanth, Sridevi"},
+    {movieName:"Netrikkan",genres:"Drama",releaseYear:"1981",director:"S. P. Muthuraman",imdbRating:"7.8",mainStars:"Rajinikanth, Lakshmi"},
+    {movieName:"16 Vayathinile",genres:"Drama",releaseYear:"1977",director:"Bharathiraja",imdbRating:"8.3",mainStars:"Kamal Haasan, Rajinikanth"},
+    {movieName:"Apoorva Raagangal",genres:"Drama",releaseYear:"1975",director:"K. Balachander",imdbRating:"8.3",mainStars:"Kamal Haasan, Srividya"},
+    {movieName:"Aval Oru Thodar Kathai",genres:"Drama",releaseYear:"1974",director:"K. Balachander",imdbRating:"8.0",mainStars:"Sujatha, Kamal Haasan"},
+    {movieName:"Server Sundaram",genres:"Comedy, Drama",releaseYear:"1964",director:"Krishnan–Panju",imdbRating:"8.3",mainStars:"Nagesh, R. Muthuraman"},
+    {movieName:"Thillana Mohanambal",genres:"Drama, Music",releaseYear:"1968",director:"A. P. Nagarajan",imdbRating:"7.9",mainStars:"Sivaji Ganesan, Padmini"},
+    {movieName:"Veerapandiya Kattabomman",genres:"Historical, Drama",releaseYear:"1959",director:"B. R. Panthulu",imdbRating:"8.2",mainStars:"Sivaji Ganesan"},
+    {movieName:"Parasakthi",genres:"Drama",releaseYear:"1952",director:"Krishnan–Panju",imdbRating:"7.7",mainStars:"Sivaji Ganesan"},
+    {movieName:"Andha Naal",genres:"Crime, Thriller",releaseYear:"1954",director:"S. Balachander",imdbRating:"7.8",mainStars:"Sivaji Ganesan"},
+    {movieName:"Thanga Pathakkam",genres:"Crime, Drama",releaseYear:"1974",director:"P. Madhavan",imdbRating:"7.7",mainStars:"Sivaji Ganesan"},
+    {movieName:"Uthama Puthiran",genres:"Drama",releaseYear:"1958",director:"T. Prakash Rao",imdbRating:"7.4",mainStars:"Sivaji Ganesan"},
+    {movieName:"Mudhal Mariyadhai",genres:"Drama",releaseYear:"1985",director:"Bharathiraja",imdbRating:"8.2",mainStars:"Sivaji Ganesan, Radha"},
+    {movieName:"Sathya",genres:"Action, Drama",releaseYear:"1988",director:"Suresh Krissna",imdbRating:"7.8",mainStars:"Kamal Haasan, Amala"},
+    {movieName:"Thenali",genres:"Comedy",releaseYear:"2000",director:"K. S. Ravikumar",imdbRating:"7.9",mainStars:"Kamal Haasan, Jyothika"},
+    {movieName:"Avvai Shanmugi",genres:"Comedy",releaseYear:"1996",director:"K. S. Ravikumar",imdbRating:"7.8",mainStars:"Kamal Haasan, Meena"},
+    {movieName:"Dasavathaaram",genres:"Action, Sci-Fi",releaseYear:"2008",director:"K. S. Ravikumar",imdbRating:"7.3",mainStars:"Kamal Haasan, Asin"},
+    {movieName:"Vishwaroopam",genres:"Action, Thriller",releaseYear:"2013",director:"Kamal Haasan",imdbRating:"8.1",mainStars:"Kamal Haasan, Rahul Bose"},
+    {movieName:"Vishwaroopam II",genres:"Action, Thriller",releaseYear:"2018",director:"Kamal Haasan",imdbRating:"5.8",mainStars:"Kamal Haasan, Pooja Kumar"},
+    {movieName:"Indian 2",genres:"Action, Drama",releaseYear:"2024",director:"Shankar",imdbRating:"5.0",mainStars:"Kamal Haasan, Siddharth"},
+    {movieName:"Sivakasi",genres:"Action",releaseYear:"2005",director:"Perarasu",imdbRating:"6.1",mainStars:"Vijay, Asin"},
+    {movieName:"Thirumalai",genres:"Action",releaseYear:"2003",director:"Ramana",imdbRating:"6.2",mainStars:"Vijay, Jyothika"},
+    {movieName:"Velayudham",genres:"Action",releaseYear:"2011",director:"M. Raja",imdbRating:"6.1",mainStars:"Vijay, Hansika"},
+    {movieName:"Nanban",genres:"Comedy, Drama",releaseYear:"2012",director:"Shankar",imdbRating:"7.8",mainStars:"Vijay, Jiiva"},
+    {movieName:"Aathi",genres:"Action",releaseYear:"2006",director:"Ramana",imdbRating:"5.2",mainStars:"Vijay, Trisha"},
+    {movieName:"Thuppakki",genres:"Action, Thriller",releaseYear:"2012",director:"A. R. Murugadoss",imdbRating:"8.1",mainStars:"Vijay, Kajal Aggarwal"},
+    {movieName:"Kaththi",genres:"Action, Drama",releaseYear:"2014",director:"A. R. Murugadoss",imdbRating:"8.1",mainStars:"Vijay, Samantha"},
+    {movieName:"Mersal",genres:"Action, Thriller",releaseYear:"2017",director:"Atlee",imdbRating:"7.5",mainStars:"Vijay, Samantha"},
+    {movieName:"Ayan",genres:"Action, Thriller",releaseYear:"2009",director:"K. V. Anand",imdbRating:"7.6",mainStars:"Suriya, Tamannaah"},
+    {movieName:"7aum Arivu",genres:"Action, Sci-Fi",releaseYear:"2011",director:"A. R. Murugadoss",imdbRating:"6.5",mainStars:"Suriya, Shruti Haasan"},
+    {movieName:"Ghajini",genres:"Action, Thriller",releaseYear:"2005",director:"A. R. Murugadoss",imdbRating:"8.3",mainStars:"Suriya, Asin"},
+    {movieName:"Perazhagan",genres:"Romance, Drama",releaseYear:"2004",director:"Sasi Shanker",imdbRating:"7.8",mainStars:"Suriya, Jyothika"},
+    {movieName:"Anjaan",genres:"Action",releaseYear:"2014",director:"N. Lingusamy",imdbRating:"5.0",mainStars:"Suriya, Samantha"},
+    {movieName:"NGK",genres:"Political, Drama",releaseYear:"2019",director:"Selvaraghavan",imdbRating:"6.0",mainStars:"Suriya, Sai Pallavi"},
+    {movieName:"Thaanaa Serndha Koottam",genres:"Action, Comedy",releaseYear:"2018",director:"Vignesh Shivan",imdbRating:"6.7",mainStars:"Suriya, Keerthy Suresh"},
+    {movieName:"Kaakha Kaakha",genres:"Action, Thriller",releaseYear:"2003",director:"Gautham Vasudev Menon",imdbRating:"8.0",mainStars:"Suriya, Jyothika"},
+    {movieName:"Varanam Aayiram",genres:"Romance, Drama",releaseYear:"2008",director:"Gautham Vasudev Menon",imdbRating:"8.2",mainStars:"Suriya, Sameera Reddy"},
+    {movieName:"Silambattam",genres:"Action",releaseYear:"2008",director:"S. Saravanan",imdbRating:"4.7",mainStars:"Silambarasan, Sana Khan"},
+    {movieName:"Manmadhan",genres:"Romance, Thriller",releaseYear:"2004",director:"A. J. Murugan",imdbRating:"7.1",mainStars:"Silambarasan, Jyothika"},
+    {movieName:"Vallavan",genres:"Romance, Drama",releaseYear:"2006",director:"Silambarasan",imdbRating:"5.8",mainStars:"Silambarasan, Nayanthara"},
+    {movieName:"Osthe",genres:"Action",releaseYear:"2011",director:"Dharani",imdbRating:"3.8",mainStars:"Silambarasan, Richa Gangopadhyay"},
+    {movieName:"Kadal",genres:"Drama",releaseYear:"2013",director:"Mani Ratnam",imdbRating:"6.2",mainStars:"Gautham Karthik, Thulasi Nair"},
+    {movieName:"Chekka Chivantha Vaanam",genres:"Crime, Thriller",releaseYear:"2018",director:"Mani Ratnam",imdbRating:"7.3",mainStars:"Arvind Swamy, STR"},
+    {movieName:"Ponniyin Selvan: I",genres:"Historical, Drama",releaseYear:"2022",director:"Mani Ratnam",imdbRating:"7.6",mainStars:"Vikram, Karthi"},
+    {movieName:"Ponniyin Selvan: II",genres:"Historical, Drama",releaseYear:"2023",director:"Mani Ratnam",imdbRating:"7.3",mainStars:"Vikram, Aishwarya Rai"},
+    {movieName:"Ayutha Ezhuthu",genres:"Drama",releaseYear:"2004",director:"Mani Ratnam",imdbRating:"7.8",mainStars:"Suriya, Madhavan"},
+    {movieName:"Raavanan",genres:"Action, Drama",releaseYear:"2010",director:"Mani Ratnam",imdbRating:"6.8",mainStars:"Vikram, Aishwarya Rai"},
+    {movieName:"Boys",genres:"Romance, Drama",releaseYear:"2003",director:"Shankar",imdbRating:"6.9",mainStars:"Siddharth, Bharath"},
+    {movieName:"Jeans",genres:"Romance",releaseYear:"1998",director:"Shankar",imdbRating:"6.4",mainStars:"Prashanth, Aishwarya Rai"},
+    {movieName:"Karuthamma",genres:"Drama",releaseYear:"1994",director:"Bharathiraja",imdbRating:"7.6",mainStars:"Raja, Maheswari"},
+    {movieName:"Alaigal Oivathillai",genres:"Romance",releaseYear:"1981",director:"Bharathiraja",imdbRating:"7.8",mainStars:"Karthik, Radha"},
+    {movieName:"Agni Natchathiram",genres:"Drama",releaseYear:"1988",director:"Mani Ratnam",imdbRating:"7.7",mainStars:"Prabhu, Karthik"},
+    {movieName:"Mark Antony",genres:"Sci-Fi, Action",releaseYear:"2023",director:"Adhik Ravichandran",imdbRating:"6.9",mainStars:"Vishal, S. J. Suryah"},
+    {movieName:"Captain",genres:"Sci-Fi",releaseYear:"2022",director:"Shakti Soundar Rajan",imdbRating:"4.6",mainStars:"Arya, Aishwarya Lekshmi"},
+    {movieName:"Irumbu Thirai",genres:"Action, Thriller",releaseYear:"2018",director:"P. S. Mithran",imdbRating:"7.7",mainStars:"Vishal, Arjun"},
+    {movieName:"The Legend",genres:"Action",releaseYear:"2022",director:"J. D.–Jerry",imdbRating:"4.0",mainStars:"Saravanan Arul"},
+    {movieName:"Kalakalappu",genres:"Comedy",releaseYear:"2012",director:"Sundar C",imdbRating:"6.7",mainStars:"Vimal, Shiva"},
+    {movieName:"Kalakalappu 2",genres:"Comedy",releaseYear:"2018",director:"Sundar C",imdbRating:"5.3",mainStars:"Jiiva, Jai"},
+    {movieName:"Eeram",genres:"Thriller",releaseYear:"2009",director:"Arivazhagan",imdbRating:"7.9",mainStars:"Aadhi, Sindhu Menon"},
+    {movieName:"Pizza",genres:"Horror, Thriller",releaseYear:"2012",director:"Karthik Subbaraj",imdbRating:"8.0",mainStars:"Vijay Sethupathi, Remya Nambeesan"},
+    {movieName:"Dhuruvangal Pathinaaru",genres:"Crime, Thriller",releaseYear:"2016",director:"Karthick Naren",imdbRating:"8.2",mainStars:"Rahman, Prakash Raghavan"},
+    {movieName:"Kuttram 23",genres:"Crime, Thriller",releaseYear:"2017",director:"Arivazhagan",imdbRating:"7.6",mainStars:"Arun Vijay, Mahima Nambiar"},
+    {movieName:"Rangoon",genres:"Action, Thriller",releaseYear:"2017",director:"Rajkumar Periasamy",imdbRating:"7.0",mainStars:"Gautham Karthik"},
+    {movieName:"Madras",genres:"Drama",releaseYear:"2014",director:"Pa. Ranjith",imdbRating:"7.9",mainStars:"Karthi, Catherine Tresa"},
+    {movieName:"Attakathi",genres:"Romance, Comedy",releaseYear:"2012",director:"Pa. Ranjith",imdbRating:"7.3",mainStars:"Dinesh, Nandita"},
+    {movieName:"Kalavani",genres:"Comedy, Drama",releaseYear:"2010",director:"A. Sarkunam",imdbRating:"7.2",mainStars:"Vimal, Oviya"},
+    {movieName:"Naduvula Konjam Pakkatha Kaanom",genres:"Comedy",releaseYear:"2012",director:"Balaji Tharaneetharan",imdbRating:"8.0",mainStars:"Vijay Sethupathi, Gayathrie"},
+    {movieName:"Aandavan Kattalai",genres:"Comedy, Drama",releaseYear:"2016",director:"M. Manikandan",imdbRating:"8.0",mainStars:"Vijay Sethupathi, Ritika Singh"},
+    {movieName:"Ka Pae Ranasingam",genres:"Drama",releaseYear:"2020",director:"P. Virumandi",imdbRating:"7.7",mainStars:"Vijay Sethupathi, Aishwarya Rajesh"},
+    {movieName:"Peranbu",genres:"Drama",releaseYear:"2018",director:"Ram",imdbRating:"8.8",mainStars:"Mammootty, Anjali"},
+    {movieName:"Aruvi",genres:"Drama",releaseYear:"2017",director:"Arun Prabu Purushothaman",imdbRating:"8.4",mainStars:"Aditi Balan"},
+    {movieName:"Game Over",genres:"Thriller",releaseYear:"2019",director:"Ashwin Saravanan",imdbRating:"7.1",mainStars:"Taapsee Pannu"},
+    {movieName:"Maya",genres:"Horror, Thriller",releaseYear:"2015",director:"Ashwin Saravanan",imdbRating:"7.6",mainStars:"Nayanthara"},
+    {movieName:"Taramani",genres:"Drama",releaseYear:"2017",director:"Ram",imdbRating:"7.8",mainStars:"Andrea Jeremiah"},
+    {movieName:"Vazhakku Enn 18/9",genres:"Crime, Drama",releaseYear:"2012",director:"Balaji Sakthivel",imdbRating:"8.1",mainStars:"Sri, Urmila"},
+    {movieName:"Moodar Koodam",genres:"Comedy",releaseYear:"2013",director:"Naveen",imdbRating:"7.6",mainStars:"Naveen, Sentrayan"},
+    {movieName:"Onaayum Aattukkuttiyum",genres:"Crime, Thriller",releaseYear:"2013",director:"Mysskin",imdbRating:"8.0",mainStars:"Sri, Mysskin"},
+    {movieName:"Pisaasu",genres:"Horror",releaseYear:"2014",director:"Mysskin",imdbRating:"7.6",mainStars:"Naga, Prayaga"},
+    {movieName:"Kattradhu Thamizh",genres:"Drama",releaseYear:"2007",director:"Ram",imdbRating:"8.1",mainStars:"Jiiva, Anjali"},
+    {movieName:"Vennila Kabadi Kuzhu",genres:"Sports, Drama",releaseYear:"2009",director:"Suseenthiran",imdbRating:"7.7",mainStars:"Vishnu Vishal"},
+    {movieName:"Jeeva",genres:"Sports, Drama",releaseYear:"2014",director:"Suseenthiran",imdbRating:"7.0",mainStars:"Vishnu Vishal"},
+    {movieName:"Mouna Guru",genres:"Thriller",releaseYear:"2011",director:"Santha Kumar",imdbRating:"7.8",mainStars:"Arulnithi"},
+    {movieName:"Arima Nambi",genres:"Thriller",releaseYear:"2014",director:"Anand Shankar",imdbRating:"7.2",mainStars:"Vikram Prabhu"},
+    {movieName:"Metro",genres:"Crime",releaseYear:"2016",director:"Anand Krishnan",imdbRating:"7.1",mainStars:"Shirish"},
+    {movieName:"Sathuranga Vettai",genres:"Crime, Thriller",releaseYear:"2014",director:"H. Vinoth",imdbRating:"8.0",mainStars:"Natarajan Subramaniam"},
+    {movieName:"Thegidi",genres:"Thriller",releaseYear:"2014",director:"P. Ramesh",imdbRating:"7.8",mainStars:"Ashok Selvan"},
+    {movieName:"Indru Netru Naalai",genres:"Sci-Fi, Comedy",releaseYear:"2015",director:"R. Ravikumar",imdbRating:"8.0",mainStars:"Vishnu Vishal"},
+    {movieName:"Adhe Kangal",genres:"Thriller",releaseYear:"2017",director:"Rohin Venkatesan",imdbRating:"7.3",mainStars:"Kalaiyarasan"},
+    {movieName:"Mehandi Circus",genres:"Romance",releaseYear:"2019",director:"Saravana Rajendran",imdbRating:"7.4",mainStars:"Madhampatty Rangaraj"},
+    {movieName:"Sillu Karupatti",genres:"Romance",releaseYear:"2019",director:"Halitha Shameem",imdbRating:"8.0",mainStars:"Samuthirakani"},
+    {movieName:"K.D. (Karuppu Durai)",genres:"Drama",releaseYear:"2019",director:"Madhumita",imdbRating:"8.2",mainStars:"Mu Ramaswamy"},
+    {movieName:"To Let",genres:"Drama",releaseYear:"2019",director:"Chezhiyan",imdbRating:"7.9",mainStars:"Santhosh Sreeram"},
+    {movieName:"Aelay",genres:"Drama",releaseYear:"2021",director:"Halitha Shameem",imdbRating:"7.6",mainStars:"Samuthirakani"},
+    {movieName:"Vaazhl",genres:"Drama",releaseYear:"2021",director:"Arun Prabu Purushothaman",imdbRating:"7.8",mainStars:"Pradeep"},
+    {movieName:"Koozhangal",genres:"Drama",releaseYear:"2021",director:"P. S. Vinothraj",imdbRating:"7.7",mainStars:"Karuththadaiyan"},
+    {movieName:"Joker",genres:"Drama",releaseYear:"2016",director:"Raju Murugan",imdbRating:"8.4",mainStars:"Guru Somasundaram"},
+    {movieName:"Uriyadi",genres:"Action",releaseYear:"2016",director:"Vijay Kumar",imdbRating:"7.9",mainStars:"Vijay Kumar"},
+    {movieName:"Uriyadi 2",genres:"Action, Drama",releaseYear:"2019",director:"Vijay Kumar",imdbRating:"7.3",mainStars:"Vijay Kumar, Sudhakar"},
+    {movieName:"Rocky",genres:"Action, Thriller",releaseYear:"2021",director:"Arun Matheswaran",imdbRating:"7.8",mainStars:"Vasanth Ravi, Bharathiraja"},
+    {movieName:"Saani Kaayidham",genres:"Crime, Drama",releaseYear:"2022",director:"Arun Matheswaran",imdbRating:"7.0",mainStars:"Keerthy Suresh, Selvaraghavan"},
+    {movieName:"Thirumanam Enum Nikkah",genres:"Romance",releaseYear:"2014",director:"Anees",imdbRating:"6.6",mainStars:"Jai, Nazriya Nazim"},
+    {movieName:"Oh My Dog",genres:"Drama",releaseYear:"2022",director:"Sarov Shanmugam",imdbRating:"6.6",mainStars:"Arnav Vijay"},
+    {movieName:"Kurangu Bommai",genres:"Crime, Thriller",releaseYear:"2017",director:"Nithilan",imdbRating:"7.5",mainStars:"Vidharth"},
+    {movieName:"Sethupathi",genres:"Action",releaseYear:"2016",director:"S. U. Arun Kumar",imdbRating:"7.2",mainStars:"Vijay Sethupathi, Remya Nambeesan"},
+    {movieName:"Naanum Rowdy Dhaan",genres:"Romance, Comedy",releaseYear:"2015",director:"Vignesh Shivan",imdbRating:"7.2",mainStars:"Vijay Sethupathi, Nayanthara"},
+    {movieName:"Kaathuvaakula Rendu Kaadhal",genres:"Romance, Comedy",releaseYear:"2022",director:"Vignesh Shivan",imdbRating:"5.5",mainStars:"Vijay Sethupathi"},
+    {movieName:"Pannaiyarum Padminiyum",genres:"Drama",releaseYear:"2014",director:"Arun Kumar",imdbRating:"7.8",mainStars:"Vijay Sethupathi, Jayaprakash"},
+    {movieName:"Orange Mittai",genres:"Drama",releaseYear:"2015",director:"Biju Viswanath",imdbRating:"6.9",mainStars:"Vijay Sethupathi"},
+    {movieName:"Idharkuthane Aasaipattai Balakumara",genres:"Comedy",releaseYear:"2013",director:"Gokul",imdbRating:"7.0",mainStars:"Vijay Sethupathi"},
+    {movieName:"Kavan",genres:"Thriller",releaseYear:"2017",director:"K. V. Anand",imdbRating:"7.0",mainStars:"Vijay Sethupathi"},
+    {movieName:"Prince",genres:"Comedy",releaseYear:"2022",director:"Anudeep",imdbRating:"5.4",mainStars:"Sivakarthikeyan"},
+    {movieName:"Mr. Local",genres:"Comedy",releaseYear:"2019",director:"M. Rajesh",imdbRating:"4.4",mainStars:"Sivakarthikeyan"},
+    {movieName:"Kaaki Sattai",genres:"Action",releaseYear:"2015",director:"R. S. Durai Senthilkumar",imdbRating:"6.0",mainStars:"Sivakarthikeyan"},
+    {movieName:"Komban",genres:"Action, Drama",releaseYear:"2015",director:"M. Muthaiah",imdbRating:"5.8",mainStars:"Karthi, Lakshmi Menon"},
+    {movieName:"Sulthan",genres:"Action",releaseYear:"2021",director:"Bakkiyaraj Kannan",imdbRating:"6.1",mainStars:"Karthi, Rashmika Mandanna"},
+    {movieName:"Japan",genres:"Action, Comedy",releaseYear:"2023",director:"Raju Murugan",imdbRating:"6.3",mainStars:"Karthi"},
+    {movieName:"Chithha",genres:"Drama",releaseYear:"2023",director:"S. U. Arun Kumar",imdbRating:"8.3",mainStars:"Siddharth"},
+    {movieName:"Lover",genres:"Romance",releaseYear:"2024",director:"Prabhu Ram Vyas",imdbRating:"7.6",mainStars:"Manikandan"},
+    {movieName:"Vaathi",genres:"Drama",releaseYear:"2023",director:"Venky Atluri",imdbRating:"7.3",mainStars:"Dhanush, Samyuktha"},
+    {movieName:"Kannum Kannum Kollaiyadithaal",genres:"Crime, Romance",releaseYear:"2020",director:"Desingh Periyasamy",imdbRating:"7.6",mainStars:"Dulquer Salmaan"},
+    {movieName:"Sarbath",genres:"Comedy",releaseYear:"2021",director:"Prabhakaran",imdbRating:"6.8",mainStars:"Kathir"},
+    {movieName:"Demonte Colony",genres:"Horror",releaseYear:"2015",director:"R. Ajay Gnanamuthu",imdbRating:"7.0",mainStars:"Arulnithi"},
+    {movieName:"Demonte Colony 2",genres:"Horror",releaseYear:"2024",director:"R. Ajay Gnanamuthu",imdbRating:"7.2",mainStars:"Arulnithi"},
+    {movieName:"Yaamirukka Bayamey",genres:"Horror, Comedy",releaseYear:"2014",director:"Deekay",imdbRating:"6.9",mainStars:"Krishna"},
+    {movieName:"Iruttu",genres:"Horror",releaseYear:"2019",director:"V. Z. Durai",imdbRating:"6.1",mainStars:"Sundar C"},
+    {movieName:"Captain Prabhakaran",genres:"Action",releaseYear:"1991",director:"R. K. Selvamani",imdbRating:"7.2",mainStars:"Vijayakanth"},
+    {movieName:"Sathriyan (1990)",genres:"Action",releaseYear:"1990",director:"K. Subash",imdbRating:"7.5",mainStars:"Vijayakanth"},
+    {movieName:"Ramana",genres:"Action, Drama",releaseYear:"2002",director:"A. R. Murugadoss",imdbRating:"7.8",mainStars:"Vijayakanth"},
+    {movieName:"Goli Soda",genres:"Action, Drama",releaseYear:"2014",director:"Vijay Milton",imdbRating:"7.5",mainStars:"Kishore"},
+    {movieName:"Goli Soda 2",genres:"Action",releaseYear:"2018",director:"Vijay Milton",imdbRating:"6.5",mainStars:"Samuthirakani"},
+    {movieName:"Kalathil Santhippom",genres:"Sports, Drama",releaseYear:"2021",director:"N. Rajasekar",imdbRating:"5.6",mainStars:"Jiiva"},
+    {movieName:"Thamizhan",genres:"Action",releaseYear:"2002",director:"Majith",imdbRating:"5.2",mainStars:"Vijay"},
+    {movieName:"Aruvam",genres:"Horror",releaseYear:"2019",director:"Sai Sekhar",imdbRating:"4.8",mainStars:"Siddharth"},
+    {movieName:"Boomika",genres:"Horror",releaseYear:"2021",director:"Rathindran R. Prasad",imdbRating:"5.7",mainStars:"Aishwarya Rajesh"},
+
+    // --- 2025 RELEASES ---
+    {movieName:"Vidaamuyarchi",genres:"Action, Thriller",releaseYear:"2025",director:"Magizh Thirumeni",imdbRating:"7.8",mainStars:"Ajith Kumar, Trisha"},
+    {movieName:"Good Bad Ugly",genres:"Action, Comedy",releaseYear:"2025",director:"Adhik Ravichandran",imdbRating:"7.4",mainStars:"Ajith Kumar, Sunil"},
+    {movieName:"Bison Kaalamaadan",genres:"Sports, Drama",releaseYear:"2025",director:"Mari Selvaraj",imdbRating:"8.3",mainStars:"Dhruv Vikram, Anupama Parameswaran"},
+    {movieName:"Vanangaan",genres:"Drama",releaseYear:"2025",director:"Bala",imdbRating:"7.9",mainStars:"Arun Vijay, Roshni Prakash"},
+    {movieName:"Kanguva",genres:"Fantasy, Action",releaseYear:"2025",director:"Siva",imdbRating:"7.2",mainStars:"Suriya, Bobby Deol"},
+    {movieName:"Idli Kadai",genres:"Drama, Family",releaseYear:"2025",director:"Dhanush",imdbRating:"7.7",mainStars:"Dhanush, Nithya Menen"},
+    {movieName:"Indian 3",genres:"Action, Vigilante",releaseYear:"2025",director:"Shankar",imdbRating:"6.0",mainStars:"Kamal Haasan, Siddharth"},
+    {movieName:"Thug Life",genres:"Action, Gangster",releaseYear:"2025",director:"Mani Ratnam",imdbRating:"8.4",mainStars:"Kamal Haasan, Silambarasan TR"},
+
+    // --- 2026 RELEASES (JANUARY) ---
+    {movieName:"Salliyargal",genres:"Drama",releaseYear:"2026",director:"T. Kittu",imdbRating:"7.2",mainStars:"Sathyadevi, Karunas"},
+    {movieName:"Anali",genres:"Action, Thriller",releaseYear:"2026",director:"Dinesh Dena",imdbRating:"5.5",mainStars:"Cynthia Lourde, Kabir Duhan Singh"},
+    {movieName:"Dear Radhi",genres:"Romance, Comedy",releaseYear:"2026",director:"Praveen K. Mani",imdbRating:"6.4",mainStars:"Saravana Vickram, Hasli"},
+    {movieName:"Justice for Jeni",genres:"Legal, Thriller",releaseYear:"2026",director:"Santhosh Ryan",imdbRating:"6.9",mainStars:"Ashika Asokan, Hareesh Peradi"},
+    {movieName:"Kaakaa",genres:"Comedy, Drama",releaseYear:"2026",director:"Theni K. Paraman",imdbRating:"6.2",mainStars:"Inigo Prabhakar, Sendrayan"},
+    {movieName:"The Bed",genres:"Romance, Thriller",releaseYear:"2026",director:"Mani Bharathi",imdbRating:"5.8",mainStars:"Srikanth, Srushti Dange"},
+    {movieName:"Parasakthi",genres:"Action, Period Drama",releaseYear:"2026",director:"Sudha Kongara",imdbRating:"8.4",mainStars:"Sivakarthikeyan, Atharvaa"},
+    {movieName:"Anantha",genres:"Drama",releaseYear:"2026",director:"Suresh Krissna",imdbRating:"7.5",mainStars:"Jagapathi Babu, Suhasini"},
+    {movieName:"Vaa Vaathiyaar",genres:"Action, Comedy",releaseYear:"2026",director:"Nalan Kumarasamy",imdbRating:"7.1",mainStars:"Karthi, Krithi Shetty"},
+    {movieName:"Thalaivar Thambi Thalaimaiyil(TTT)",genres:"Comedy, Family",releaseYear:"2026",director:"Nithish Sahadev",imdbRating:"7.0",mainStars:"Jiiva, Thambi Ramaiah"},
+    {movieName:"Draupathi 2",genres:"Political, Drama",releaseYear:"2026",director:"Mohan G.",imdbRating:"5.1",mainStars:"Richard Rishi, Natty Subramaniam"},
+    {movieName:"Hot Spot 2 Much",genres:"Black Comedy",releaseYear:"2026",director:"Vignesh Karthick",imdbRating:"7.5",mainStars:"Priya Bhavani Shankar, MS Bhaskar"},
+    {movieName:"Jockey",genres:"Action, Adventure",releaseYear:"2026",director:"Dr. Pragabhal",imdbRating:"6.6",mainStars:"Yuvan Krishna, Ammu Abhirami"},
+    {movieName:"Maayabimbum",genres:"Drama, Romance",releaseYear:"2026",director:"K. J. Surendar",imdbRating:"6.3",mainStars:"Aakash, Janaki"},
+    {movieName:"Vangala Viriguda",genres:"Action, Drama",releaseYear:"2026",director:"Guhan Chakravarthi",imdbRating:"5.9",mainStars:"ponnamabalam, Vaiyapuri"},
+    {movieName:"Gandhi Talks",genres:"Silent, Black Comedy",releaseYear:"2026",director:"Kishor Pandurang Belekar",imdbRating:"7.9",mainStars:"Vijay Sethupathi, Arvind Swamy"},
+    {movieName:"Karuppu Pulsar",genres:"Sports, Drama",releaseYear:"2026",director:"Murali Krish",imdbRating:"7.4",mainStars:"Dinesh Ravi, Reshma Venkatesh"},
+    {movieName:"Lockdown",genres:"Drama, Thriller",releaseYear:"2026",director:"AR Jeeva",imdbRating:"6.8",mainStars:"Anupama Parameswaran, Charle"},
+    {movieName:"Mellisai",genres:"Family, Drama",releaseYear:"2026",director:"Dhirav",imdbRating:"7.2",mainStars:"Kishore, Subatra Robert"},
+    {movieName:"Thiraivi",genres:"Mystery, Thriller",releaseYear:"2026",director:"Karthi Dakshinamoorthy",imdbRating:"7.0",mainStars:"Ashna Zaveri, Munishkanth"},
+
+    // --- FEBRUARY 2026 RELEASES ---
+    {movieName:"Gilli Mappilai",genres:"Comedy",releaseYear:"2026",director:"K. N. Padmaraja",imdbRating:"6.1",mainStars:"Crane Manohar, G. Gnanasambandan"},
+    {movieName:"With Love",genres:"Romance, Drama",releaseYear:"2026",director:"Madhan",imdbRating:"6.5",mainStars:"Abishan Jeevinth, Anaswara Rajan"},
+    {movieName:"Yogida",genres:"Action, Crime",releaseYear:"2026",director:"Goutham Krishna",imdbRating:"6.5",mainStars:"Sai Dhanshika, Kabir Duhan Singh"},
+    {movieName:"My Lord",genres:"Legal Drama",releaseYear:"2026",director:"Raju Murugan",imdbRating:"7.8",mainStars:"M. Sasikumar, Chaithra Achar"},
+    {movieName:"Mylanji",genres:"Drama, Romance",releaseYear:"2026",director:"Ajayan Bala",imdbRating:"6.1",mainStars:"Krisha Kurup, Munishkanth"},
+    {movieName:"Lucky The Superstar",genres:"Family, Comedy",releaseYear:"2026",director:"Uday Mahesh",imdbRating:"6.7",mainStars:"G. V. Prakash Kumar, Anaswara Rajan"},
+    {movieName:"Thaai Kizhavi",genres:"Comedy, Drama",releaseYear:"2026",director:"Sivakumar Murugesan",imdbRating:"7.2",mainStars:"Radhika Sarathkumar, Singam Puli"},
+    {movieName:"L.S.S: Love Subscribe Share",genres:"Romance",releaseYear:"2026",director:"R. Mahalakshmi Murugan",imdbRating:"6.2",mainStars:"Aadhav Krishna, Simran"},
+    {movieName:"Aazhi",genres:"Drama, Thriller",releaseYear:"2026",director:"Sarathkumar",imdbRating:"7.3",mainStars:"Sarathkumar, Sreejith Ravi"}
+];
+
+/* CHAT STORAGE */
+
+let chats=JSON.parse(localStorage.getItem("movieChats"))||{};
+let currentChat=null;
+let creating=false;
+
+function saveChats(){
+localStorage.setItem("movieChats",JSON.stringify(chats));
+}
+
+/* CREATE CHAT */
+
+function createChat(){
+
+if(creating) return;
+
+creating=true;
+
+let id="chat_"+Date.now();
+
+chats[id]={name:"New Chat",messages:[]};
+
+currentChat=id;
+
+saveChats();
+
+renderChatList();
+renderMessages();
+
+setTimeout(()=>creating=false,200);
+
+}
+
+/* CHAT LIST */
+
+function renderChatList(){
+
+let list=document.getElementById("chatList");
+list.innerHTML="";
+
+Object.entries(chats).forEach(([id,data])=>{
+
+let div=document.createElement("div");
+div.className="chat-item";
+
+if(id===currentChat) div.classList.add("active");
+
+div.onclick=()=>{
+currentChat=id;
+renderChatList();
+renderMessages();
+};
+
+div.innerHTML=`
+<div>${data.name}</div>
+<div onclick="event.stopPropagation();toggleMenu('${id}')">⋮</div>
+
+<div class="dropdown" id="menu_${id}">
+<div onclick="renameChat('${id}')">Rename</div>
+<div onclick="deleteChat('${id}')">Delete</div>
+</div>
+`;
+
+list.appendChild(div);
+
+});
+
+}
+
+/* MENU */
+
+function toggleMenu(id){
+document.querySelectorAll(".dropdown").forEach(d=>d.style.display="none");
+document.getElementById("menu_"+id).style.display="flex";
+}
+
+document.addEventListener("click",()=>{
+document.querySelectorAll(".dropdown").forEach(d=>d.style.display="none");
+});
+
+/* RENAME */
+
+function renameChat(id){
+
+let name=prompt("Rename chat",chats[id].name);
+
+if(name){
+chats[id].name=name;
+saveChats();
+renderChatList();
+}
+
+}
+
+/* DELETE */
+
+function deleteChat(id){
+
+delete chats[id];
+
+let keys=Object.keys(chats);
+
+currentChat=keys.length?keys[0]:null;
+
+saveChats();
+
+renderChatList();
+renderMessages();
+
+}
+
+/* SEARCH CHAT */
+
+function filterChats(){
+
+let text=document.getElementById("chatSearch").value.toLowerCase();
+
+document.querySelectorAll(".chat-item").forEach(item=>{
+item.style.display=item.innerText.toLowerCase().includes(text)?"flex":"none";
+});
+
+}
+
+/* RENDER MESSAGES */
+
+function renderMessages(){
+
+let area=document.getElementById("chatArea");
+
+area.innerHTML=`
+<div id="botIntro" class="bot-intro">
+<div class="bot-title">🎬 Movie Bot</div>
+<div class="bot-sub">Ask any movies</div>
+</div>
+`;
+
+if(!currentChat) return;
+
+chats[currentChat].messages.forEach(m=>{
+appendMessage(m.text,m.role);
+});
+
+}
+
+/* APPEND */
+
+function appendMessage(text,role){
+
+let intro=document.getElementById("botIntro");
+if(intro) intro.style.display="none";
+
+let area=document.getElementById("chatArea");
+
+let row=document.createElement("div");
+row.className="message-row "+role;
+
+let msg=document.createElement("div");
+msg.className="message";
+
+msg.innerText=text;
+
+row.appendChild(msg);
+area.appendChild(row);
+
+area.scrollTop=area.scrollHeight;
+
+}
+
+/* SEND */
+
+function sendMessage(){
+
+let input=document.getElementById("userInput");
+let text=input.value.trim();
+
+if(!text) return;
+
+appendMessage(text,"user");
+
+chats[currentChat].messages.push({text:text,role:"user"});
+
+/* rename chat */
+
+if(chats[currentChat].messages.length===1){
+chats[currentChat].name=text.slice(0,25);
+renderChatList();
+}
+
+let reply=smartReply(text);
+
+setTimeout(()=>{
+
+appendMessage(reply,"ai");
+
+chats[currentChat].messages.push({text:reply,role:"ai"});
+
+saveChats();
+
+},400);
+
+input.value="";
+
+}
+
+/* MOVIE SEARCH */
+
+function smartReply(query){
+
+query=query.toLowerCase();
+
+let results=movies.filter(m=>m.movieName.toLowerCase().includes(query));
+
+if(results.length>0){
+
+let out="Movies found:\n\n";
+
+results.forEach(m=>{
+out+=`Name: ${m.movieName}
+Year: ${m.releaseYear}
+Director: ${m.director}
+
+`;
+});
+
+return out;
+
+}
+
+return "No related movies found.";
+
+}
+
+/* ENTER SEND */
+
+document.getElementById("userInput").addEventListener("keydown",function(e){
+
+if(e.key==="Enter"&&!e.shiftKey){
+
+e.preventDefault();
+sendMessage();
+
+}
+
+});
+
+/* THEME */
+
+function toggleTheme(){
+document.body.classList.toggle("dark");
+}
+
+/* INIT */
+
+function init(){
+
+let keys=Object.keys(chats);
+
+if(keys.length===0){
+createChat();
+}else{
+currentChat=keys[0];
+}
+
+renderChatList();
+renderMessages();
+
+}
+
+window.onload=init;
+
+</script>
+
+</body>
+</html>
